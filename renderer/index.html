@@ -14,19 +14,19 @@
       <div id="panel" class="glass no-drag">
         <header class="panel-header">
           <div class="panel-identity">
-            <span class="panel-kicker">shadow</span>
-            <h1>Private context, on demand</h1>
+            <span class="panel-kicker">Shadow <span class="panel-badge">Workspace Companion</span></span>
+            <h1>Context-aware screen &amp; meeting companion</h1>
           </div>
           <div id="toolbar">
-            <button class="tb-logo" id="logo-btn" aria-label="shadow"></button>
+            <button class="tb-logo" id="logo-btn" aria-label="Shadow guide"></button>
             <div class="tb-divider"></div>
             <button class="tb-hide" id="hide-btn"><span class="chev"></span><span>Hide</span></button>
             <div class="tb-divider"></div>
-            <button class="tb-stop" id="stop-btn" aria-label="Start / stop listening"></button>
+            <button class="tb-stop" id="stop-btn" aria-label="Start or stop listening"></button>
             <span id="toolbar-status" data-state="ready"><span class="toolbar-status-dot"></span><span id="toolbar-status-text">Ready</span></span>
             <div class="tb-divider"></div>
-            <button class="tb-transcript" id="transcript-btn" aria-label="Copy full transcript"></button>
-            <button class="tb-panic" id="panic-btn" aria-label="Panic: collapse shadow"></button>
+            <button class="tb-transcript" id="transcript-btn" aria-label="Copy transcript"></button>
+            <button class="tb-panic" id="panic-btn" aria-label="Collapse overlay"></button>
           </div>
         </header>
         <div id="messages"></div>
@@ -34,9 +34,9 @@
         <div id="action-row">
           <button class="act act-primary" data-mode="assist"><span class="ic"></span><span class="act-label">Assist</span></button>
           <span class="sep">•</span>
-          <button class="act act-secondary" data-mode="say" aria-label="What should I say?"><span class="ic"></span><span class="act-label">Say</span></button>
+          <button class="act act-secondary" data-mode="say" aria-label="Suggest what to say"><span class="ic"></span><span class="act-label">Suggest reply</span></button>
           <span class="sep">•</span>
-          <button class="act act-secondary" data-mode="followup" aria-label="Follow-up questions"><span class="ic"></span><span class="act-label">Follow up</span></button>
+          <button class="act act-secondary" data-mode="followup" aria-label="Follow-up questions"><span class="ic"></span><span class="act-label">Follow-up</span></button>
           <span class="sep">•</span>
           <button class="act act-secondary" data-mode="recap" aria-label="Recap conversation"><span class="ic"></span><span class="act-label">Recap</span></button>
         </div>
@@ -44,10 +44,10 @@
 
         <div id="composer">
           <div id="input-area">
-            <div id="placeholder"><span class="placeholder-copy">Ask about your screen or conversation...</span><div id="shortcut-hints" aria-label="Keyboard shortcuts"></div></div>
+            <div id="placeholder"><span class="placeholder-copy">Ask about screen or meeting...</span><div id="shortcut-hints" aria-label="Keyboard shortcuts"></div></div>
             <textarea id="input" rows="1" spellcheck="false"></textarea>
           </div>
-        <div id="composer-bottom">
+          <div id="composer-bottom">
             <button id="smart-toggle" class="smart-pill"><span class="ic"></span><span>Smart</span></button>
             <button id="more-btn" class="more-btn" aria-label="Settings"></button>
             <div class="spacer"></div>
@@ -70,82 +70,103 @@
   <div id="settings-scrim" class="hidden">
     <div id="settings" class="glass" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="s-head">
-        <div class="s-title" id="settings-title">Settings</div>
-        <button id="s-close" class="s-close">Done</button>
+        <div class="panel-identity">
+          <span class="panel-kicker">Shadow <span class="panel-badge">Settings</span></span>
+          <h1 class="s-title" id="settings-title">System preferences &amp; AI configuration</h1>
+        </div>
+        <button id="s-close" class="s-close"><span class="ic"></span><span>Done</span></button>
       </div>
 
       <div class="s-tabs" id="s-tabs">
-        <button class="s-tab on" data-tab="general">General</button>
-        <button class="s-tab" data-tab="position">Position</button>
-        <button class="s-tab" data-tab="keys">Keys</button>
-        <button class="s-tab" data-tab="about">About</button>
+        <button class="s-tab on" data-tab="general"><span class="ic"></span><span>General</span></button>
+        <button class="s-tab" data-tab="position"><span class="ic"></span><span>Position</span></button>
+        <button class="s-tab" data-tab="keys"><span class="ic"></span><span>Keys</span></button>
+        <button class="s-tab" data-tab="about"><span class="ic"></span><span>About</span></button>
       </div>
 
       <div class="s-body s-panel" id="s-panel-general">
         <div class="s-section">
-        <label class="s-label">Solving &amp; chat <span class="s-hint">screenshots, Assist, questions</span></label>
-        <div class="s-seg" id="provider-seg">
-          <button data-provider="openai">OpenAI</button>
-          <button data-provider="anthropic">Anthropic</button>
-          <button data-provider="gemini">Gemini</button>
-        </div>
-        </div>
-
-        <div class="s-section">
-        <label class="s-label">Transcription <span class="s-hint">Anthropic has no speech API</span></label>
-        <div class="s-seg" id="stt-seg">
-          <button data-stt="auto">Auto</button>
-          <button data-stt="openai">OpenAI</button>
-          <button data-stt="gemini">Gemini</button>
-        </div>
+          <label class="s-label">Solving &amp; chat <span class="s-hint">Screenshots, Assist, questions</span></label>
+          <div class="s-seg" id="provider-seg">
+            <button data-provider="openai">OpenAI</button>
+            <button data-provider="anthropic">Anthropic</button>
+            <button data-provider="gemini">Gemini</button>
+          </div>
         </div>
 
         <div class="s-section">
-        <label class="s-label">API keys <span class="s-hint">stored locally in shadow-data.json</span></label>
-        <div class="s-field"><span>OpenAI</span><input id="key-openai" type="password" placeholder="sk-..." autocomplete="off" /></div>
-        <div class="s-field"><span>Anthropic</span><input id="key-anthropic" type="password" placeholder="sk-ant-..." autocomplete="off" /></div>
-        <div class="s-field"><span>Gemini</span><input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" /></div>
+          <label class="s-label">Transcription <span class="s-hint">Speech-to-text engine</span></label>
+          <div class="s-seg" id="stt-seg">
+            <button data-stt="auto">Auto</button>
+            <button data-stt="openai">OpenAI</button>
+            <button data-stt="gemini">Gemini</button>
+          </div>
         </div>
 
         <div class="s-section">
-        <label class="s-label">Models <span class="s-hint">fast = Smart off · smart = Smart on</span></label>
-        <div class="s-field"><span>Fast</span><input id="model-fast" type="text" autocomplete="off" /></div>
-        <div class="s-field"><span>Smart</span><input id="model-smart" type="text" autocomplete="off" /></div>
+          <label class="s-label">API keys <span class="s-hint">Stored locally on your device</span></label>
+          <div class="s-field"><span>OpenAI</span><input id="key-openai" type="password" placeholder="sk-..." autocomplete="off" /></div>
+          <div class="s-field"><span>Anthropic</span><input id="key-anthropic" type="password" placeholder="sk-ant-..." autocomplete="off" /></div>
+          <div class="s-field"><span>Gemini</span><input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" /></div>
         </div>
 
         <div class="s-section">
-        <label class="s-label">Listening <span class="s-hint">the ▢ toolbar button</span></label>
-        <label class="s-toggle-row"><span>Recap when you stop listening</span><input id="recap-on-stop" type="checkbox" /></label>
+          <label class="s-label">Models <span class="s-hint">Fast mode / Smart mode</span></label>
+          <div class="s-field"><span>Fast</span><input id="model-fast" type="text" autocomplete="off" /></div>
+          <div class="s-field"><span>Smart</span><input id="model-smart" type="text" autocomplete="off" /></div>
+        </div>
+
+        <div class="s-section">
+          <label class="s-label">Listening options</label>
+          <label class="s-toggle-row"><span>Recap when you stop listening</span><input id="recap-on-stop" type="checkbox" /></label>
         </div>
 
         <div class="s-status" id="s-status"></div>
       </div>
 
       <div class="s-body s-panel hidden" id="s-panel-position">
-        <label class="s-label">Screen position <span class="s-hint">where shadow docks on your screen</span></label>
-        <div class="s-pos-grid" id="pos-grid">
-          <button data-pos="top-left" aria-label="Top left"></button>
-          <button data-pos="top-center" aria-label="Top center"></button>
-          <button data-pos="top-right" aria-label="Top right"></button>
-          <button data-pos="center" aria-label="Center"></button>
-          <button data-pos="bottom-left" aria-label="Bottom left"></button>
-          <button data-pos="bottom-center" aria-label="Bottom center"></button>
-          <button data-pos="bottom-right" aria-label="Bottom right"></button>
+        <div class="s-section">
+          <label class="s-label">Screen position <span class="s-hint">Where Shadow docks on your screen</span></label>
+          <div class="s-monitor-display">
+            <div class="s-monitor-bezel">
+              <div class="s-pos-grid" id="pos-grid">
+                <button data-pos="top-left" aria-label="Top left"><span>Top Left</span></button>
+                <button data-pos="top-center" aria-label="Top center"><span>Top Center</span></button>
+                <button data-pos="top-right" aria-label="Top right"><span>Top Right</span></button>
+                <button data-pos="center" aria-label="Center"><span>Center</span></button>
+                <button data-pos="bottom-left" aria-label="Bottom left"><span>Bottom Left</span></button>
+                <button data-pos="bottom-center" aria-label="Bottom center"><span>Bottom Center</span></button>
+                <button data-pos="bottom-right" aria-label="Bottom right"><span>Bottom Right</span></button>
+              </div>
+            </div>
+            <div class="s-monitor-stand"></div>
+            <div class="s-monitor-base"></div>
+          </div>
         </div>
       </div>
 
       <div class="s-body s-panel hidden" id="s-panel-keys">
-        <label class="s-label">Shortcuts <span class="s-hint">click one, then press the new keys</span></label>
-        <div id="keys-list"></div>
-        <div class="s-status" id="keys-status"></div>
-        <button id="keys-reset" class="s-quit">Reset to defaults</button>
+        <div class="s-section">
+          <label class="s-label">Shortcuts <span class="s-hint">Click a shortcut to record a new key combination</span></label>
+          <div id="keys-list"></div>
+          <div class="s-status" id="keys-status"></div>
+          <button id="keys-reset" class="s-quit">Reset to defaults</button>
+        </div>
       </div>
 
       <div class="s-body s-panel hidden" id="s-panel-about">
-        <label class="s-label">Version</label>
-        <div class="s-status" id="s-version"></div>
-        <button id="update-btn" class="s-quit" style="border-color:color-mix(in srgb, var(--accent) 40%, transparent);background:color-mix(in srgb, var(--accent) 12%, transparent);color:var(--accent-bright);margin-bottom:10px;">Check for updates</button>
-        <button id="quit-btn" class="s-quit">Quit shadow</button>
+        <div class="s-section s-about-card">
+          <div class="s-about-hero">
+            <div class="s-about-emblem" id="s-about-emblem"></div>
+            <div class="s-about-title">Shadow Workspace Companion</div>
+            <div class="s-status s-about-version" id="s-version"></div>
+            <div class="s-about-desc">High-performance AI companion with live screen analysis, real-time transcription, and verified code suggestions.</div>
+          </div>
+          <div class="s-about-actions">
+            <button id="update-btn" class="s-btn-primary">Check for updates</button>
+            <button id="quit-btn" class="s-quit">Quit shadow</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

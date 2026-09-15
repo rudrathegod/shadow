@@ -210,8 +210,8 @@ function handleSttError(err) {
 function startFlushLoop() { 
   if (flushTimer) return; 
   flushTimer = setInterval(() => { 
-    flushChannel('you'); 
-    flushChannel('them'); 
+    flushChannel('you').catch((e) => console.log('[stt] flush error you', e && e.message)); 
+    flushChannel('them').catch((e) => console.log('[stt] flush error them', e && e.message)); 
   }, FLUSH_MS); 
 } 
 

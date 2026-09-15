@@ -8,17 +8,32 @@
   $('#logo-btn').innerHTML = icon('logo', { size: 18 });
   $('.tb-hide .chev').innerHTML = icon('chevron-down', { size: 14 });
   $('#stop-btn').innerHTML = icon('stop-square', { size: 15 });
-  // .act .ic and #smart-toggle .ic are display:none in the current design (text-only
-  // action pills), so no icon is injected into them.
+  document.querySelector('.act[data-mode="assist"] .ic').innerHTML = icon('spark', { size: 16 });
+  document.querySelector('.act[data-mode="say"] .ic').innerHTML = icon('message-circle', { size: 16 });
+  document.querySelector('.act[data-mode="followup"] .ic').innerHTML = icon('refresh-cw', { size: 16 });
+  document.querySelector('.act[data-mode="recap"] .ic').innerHTML = icon('list', { size: 16 });
+  $('#smart-toggle .ic').innerHTML = icon('bolt', { size: 14 });
   $('#panic-btn').innerHTML = icon('eye-off', { size: 15 });
   $('#more-btn').innerHTML = icon('settings', { size: 14 }) + '<span>Settings</span>';
-  $('#send-btn').textContent = '↵';
+  $('#send-btn').innerHTML = icon('arrow-up', { size: 16, stroke: 2.5 });
   $('#copy-answer').innerHTML = icon('copy', { size: 15 });
   $('#copy-code').innerHTML = icon('code', { size: 15 });
   $('#regenerate-answer').innerHTML = icon('refresh-cw', { size: 15 });
   $('#stop-answer').innerHTML = icon('stop-square', { size: 14 });
   $('#clear-answer').innerHTML = icon('trash', { size: 15 });
   $('#transcript-btn').innerHTML = icon('copy', { size: 15 });
+  const sCloseIc = document.querySelector('#s-close .ic');
+  if (sCloseIc) sCloseIc.innerHTML = icon('check', { size: 14 });
+  const sTabGen = document.querySelector('.s-tab[data-tab="general"] .ic');
+  if (sTabGen) sTabGen.innerHTML = icon('settings', { size: 14 });
+  const sTabPos = document.querySelector('.s-tab[data-tab="position"] .ic');
+  if (sTabPos) sTabPos.innerHTML = icon('layout', { size: 14 });
+  const sTabKeys = document.querySelector('.s-tab[data-tab="keys"] .ic');
+  if (sTabKeys) sTabKeys.innerHTML = icon('key', { size: 14 });
+  const sTabAbout = document.querySelector('.s-tab[data-tab="about"] .ic');
+  if (sTabAbout) sTabAbout.innerHTML = icon('info', { size: 14 });
+  const sAboutEmblem = $('#s-about-emblem');
+  if (sAboutEmblem) sAboutEmblem.innerHTML = icon('logo', { size: 36 });
 
   // ---- state -------------------------------------------------------------
   let settings = null;
@@ -291,7 +306,7 @@
       stop() {
         proc.disconnect(); proc.onaudioprocess = null;
         node.disconnect();
-        ctx.close();
+        ctx.close().catch(() => {});
         stream.getTracks().forEach((t) => t.stop());
       }
     };
@@ -650,17 +665,26 @@
   // ---- example conversation ------------------------------------------------
   function showExample() {
     clearMessages();
-    addUserBubble('What should I say?');
+    addUserBubble('What should I say next in this meeting?');
     const ai = document.createElement('div');
     ai.className = 'ai-text';
-    ai.textContent = 'Keep the conversation moving.';
+    const sample = 'A concise contribution grounded in the on-screen metrics:\n\n' +
+      '**"Based on the latency metrics shown on screen, adopting the phased rollout will reduce p99 latency by ~35% while keeping rollback risk low."**\n\n' +
+      '- Directly addresses the engineering lead\'s question on performance\n' +
+      '- References the active latency graph visible on your display\n\n' +
+      '```python\n# Automated latency gate\ndef passes_latency_gate(p99_ms: float) -> bool:\n    return p99_ms < 120.0\n```';
+    ai.dataset.raw = sample;
+    ai.innerHTML = renderMarkdown(sample);
     messages.appendChild(ai);
+    lastAnswerText = sample;
+    lastAnswerCode = extractFencedCode(sample);
+    $('#copy-code').classList.remove('hidden');
+    $('#answer-tools').classList.add('visible');
   }
 
   // ---- global keys -------------------------------------------------------
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !scrim.classList.contains('hidden')) closeSettings();
-    if (e.key === 'Escape' && !obScrim.classList.contains('hidden')) finishOnboard();
     if (e.metaKey && e.key === ',') { e.preventDefault(); openSettings(); }
   });
 
@@ -680,14 +704,14 @@
   const kbd = (id) => keyLive[id] ? '<span class="kbd">' + prettyAccel(keyLive[id]) + '</span>' : '<span class="kbd">unbound</span>';
   const OB_STEPS = [
     {
-      icon: 'message-circle',
+      icon: 'spark',
       title: 'Welcome to shadow',
-      body: 'shadow is a private AI copilot that floats over your screen. It can <strong>see your screen</strong>, <strong>hear your meetings</strong>, and help you answer questions or solve coding problems, while staying hidden from most screen shares.<br><br>This quick guide gets you running in about a minute.'
+      body: 'shadow is a private AI copilot that floats over your screen. It can <strong>see your screen</strong>, <strong>hear your meetings</strong>, and help you answer questions or solve coding problems — while staying hidden from most screen shares.<br><br>This quick guide gets you running in about a minute.'
     },
     ...(isMac ? [{
       icon: 'shield',
       title: 'Allow shadow to see & hear',
-      body: 'shadow needs two macOS permissions. Click each button, turn <strong>shadow</strong> ON in the window that opens, then come back here.<ul><li><strong>Microphone</strong>: to hear you</li><li><strong>Screen Recording</strong>: to see your screen and hear meeting audio</li></ul>',
+      body: 'shadow needs two macOS permissions. Click each button, turn <strong>shadow</strong> ON in the window that opens, then come back here.<ul><li><strong>Microphone</strong> — to hear you</li><li><strong>Screen Recording</strong> — to see your screen and hear meeting audio</li></ul>',
       buttons: [
         { label: 'Open Microphone settings', action: () => shadow.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone') },
         { label: 'Open Screen Recording settings', action: () => shadow.openPane('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture') }
@@ -695,25 +719,25 @@
     }] : [{
       icon: 'shield',
       title: 'Allow shadow to see & hear',
-      body: 'When you first use a feature, Windows will prompt for <strong>Microphone</strong> and <strong>screen share</strong> access, click <strong>Allow</strong>. No manual settings needed.'
+      body: 'When you first use a feature, Windows will prompt for <strong>Microphone</strong> and <strong>screen share</strong> access — click <strong>Allow</strong>. No manual settings needed.'
     }]),
     {
       icon: 'key',
       title: 'Connect an AI provider',
-      body: 'shadow uses <strong>your own</strong> API key: pick <span class="hl">OpenAI</span>, <span class="hl">Anthropic</span>, or <span class="hl">Google Gemini</span>. Get a key from your provider, then paste it into shadow\'s Settings.<br><br><strong>Tip:</strong> the listening features need speech-to-text access (an OpenAI key with Whisper, or a Gemini key). A chat-only key still powers screen &amp; coding help.',
+      body: 'shadow uses <strong>your own</strong> API key — pick <span class="hl">OpenAI</span>, <span class="hl">Anthropic</span>, or <span class="hl">Google Gemini</span>. Get a key from your provider, then paste it into shadow\'s Settings.<br><br><strong>Tip:</strong> the listening features need speech-to-text access (an OpenAI key with Whisper, or a Gemini key). A chat-only key still powers screen &amp; coding help.',
       buttons: [{ label: 'Open shadow Settings', action: () => { finishOnboard(); openSettings(); } }]
     },
     {
       icon: 'eye-off',
       title: 'Stay hidden in Zoom',
-      body: 'shadow is hidden from most screen shares automatically (Google Meet, Teams, QuickTime: nothing to do). <strong>Zoom needs one setting:</strong><br><br>Zoom → <span class="hl">Settings</span> → <span class="hl">Share Screen</span> → <span class="hl">Advanced</span> → <strong>Screen capture mode</strong> → choose <strong>“Advanced capture with window filtering.”</strong><br><br>Avoid “<strong>without</strong> window filtering,” that mode reveals shadow.'
+      body: 'shadow is hidden from most screen shares automatically (Google Meet, Teams, QuickTime — nothing to do). <strong>Zoom needs one setting:</strong><br><br>Zoom → <span class="hl">Settings</span> → <span class="hl">Share Screen</span> → <span class="hl">Advanced</span> → <strong>Screen capture mode</strong> → choose <strong>“Advanced capture with window filtering.”</strong><br><br>Avoid “<strong>without</strong> window filtering” — that mode reveals shadow.'
     },
     {
       icon: 'check',
       title: 'You’re all set',
       // A function, not a string: the solve shortcut moves after every use, so
       // this has to read the live binding each time the guide is rendered.
-      body: () => `How to use shadow:<ul><li>${kbd('panic')}: <strong>Panic</strong>, collapse shadow instantly if someone walks over. Press again to bring it back.</li><li>${kbd('assist')}: <strong>Assist</strong> with whatever's on screen or being said</li><li>${kbd('solve')}: solve a coding problem on screen. <strong>This one changes after every use</strong>, the new combination shows up here.</li><li>${kbd('addShot')}: add another screenshot before solving (for problems that need scrolling). <strong>This one changes after every use</strong> too</li><li>${kbd('scrollUp')} / ${kbd('scrollDown')}: scroll the answer</li><li>${kbd('focusInput')}: jump to the input box</li><li>Click <strong>▢</strong> in the top bar to start listening to a meeting</li><li>Type a question and press <span class="kbd">↵</span></li></ul>Reopen this guide anytime by clicking the <strong>shadow logo</strong>. Quit with ${kbd('quit')}.`
+      body: () => `How to use shadow:<ul><li>${kbd('panic')} — <strong>Panic</strong>: collapse shadow instantly if someone walks over. Press again to bring it back.</li><li>${kbd('assist')} — <strong>Assist</strong> with whatever's on screen or being said</li><li>${kbd('solve')} — solve a coding problem on screen. <strong>This one changes after every use</strong> — the new combination shows up here.</li><li>${kbd('addShot')} — add another screenshot before solving (for problems that need scrolling). <strong>This one changes after every use</strong> too</li><li>${kbd('scrollUp')} / ${kbd('scrollDown')} — scroll the answer</li><li>${kbd('focusInput')} — jump to the input box</li><li>Click <strong>▢</strong> in the top bar to start listening to a meeting</li><li>Type a question and press <span class="kbd">↵</span></li></ul>Reopen this guide anytime by clicking the <strong>shadow logo</strong>. Quit with ${kbd('quit')}.`
     }
   ];
   let obIndex = 0;

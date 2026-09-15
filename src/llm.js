@@ -3,8 +3,15 @@
 // imageDataUrls: optional array of data: URLs, all attached to the final user turn.
 
 function stripDataUrl(dataUrl) {
-  const m = /^data:(.+?);base64,(.*)$/s.exec(dataUrl || '');
-  return m ? { mime: m[1], b64: m[2] } : null;
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  if (!dataUrl.startsWith('data:')) return null;
+  const comma = dataUrl.indexOf(',');
+  if (comma === -1) return null;
+  const meta = dataUrl.slice(5, comma);
+  if (!meta.endsWith(';base64')) return null;
+  const mime = meta.slice(0, -7);
+  const b64 = dataUrl.slice(comma + 1);
+  return { mime, b64 };
 }
 
 async function streamOpenAI({ apiKey, model, system, turns, imageDataUrls, maxTokens, onToken }) {
@@ -132,4 +139,4 @@ function createLLM(settings) {
 
 // Exported so the STT path detects a 429 the same way rather than keeping its
 // own copy of the rules.
-module.exports = { createLLM, isRateLimited };
+module.exports = { createLLM, isRateLimited, stripDataUrl };

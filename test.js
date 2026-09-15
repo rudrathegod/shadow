@@ -135,6 +135,15 @@ assert.strictEqual(stripFences('  bare text  '), 'bare text');
   const loud = Buffer.alloc(8);
   for (let i = 0; i < 8; i += 2) loud.writeInt16LE(1000, i);
   assert.strictEqual(rms16(loud), 1000);
+  assert.strictEqual(rms16(Buffer.from([0, 0, 10])), 0, 'odd-length buffer does not throw');
+}
+
+// --- stripDataUrl ----------------------------------------------------------
+{
+  const { stripDataUrl } = require('./src/llm');
+  assert.strictEqual(stripDataUrl(''), null);
+  assert.strictEqual(stripDataUrl('not-a-data-url'), null);
+  assert.deepStrictEqual(stripDataUrl('data:image/png;base64,iVBORw0KGgo='), { mime: 'image/png', b64: 'iVBORw0KGgo=' });
 }
 
 // --- renderer tests (driven in jsdom) --------------------------------------

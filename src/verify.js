@@ -65,6 +65,7 @@ function runOnce(candidate, args, timeoutMs) {
     let done = false;
     const finish = (result) => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
     const timer = setTimeout(() => { child.kill('SIGKILL'); finish({ ok: false, unavailable: false, error: `timed out after ${timeoutMs}ms (possible infinite loop)` }); }, timeoutMs);
+    child.stdout.resume();
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('error', () => finish({ ok: false, unavailable: true, error: null }));
     child.on('close', (code_) => finish({ ok: code_ === 0, unavailable: false, error: code_ === 0 ? null : (stderr.trim() || `exited with code ${code_}`) }));
