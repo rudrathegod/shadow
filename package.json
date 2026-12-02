@@ -1,6 +1,6 @@
 {
   "name": "shadow",
-  "version": "0.2.168060",
+  "version": "0.2.1681",
   "description": "Open-source macOS invisible AI overlay: three separate inputs (screen, mic, system audio) into an LLM. A Cluely-style copilot for meetings and coding problems.",
   "license": "UNLICENSED",
   "author": "shadow",
@@ -46,8 +46,23 @@
         "NSMicrophoneUsageDescription": "shadow transcribes your microphone so it can help you in conversations.",
         "NSCameraUsageDescription": "shadow does not use the camera.",
         "NSAudioCaptureUsageDescription": "shadow captures system audio to transcribe the other participant in a call.",
-        "NSScreenCaptureUsageDescription": "shadow captures screen instances to analyze context for meeting and coding features."
-      }
+        "NSScreenCaptureUsageDescription": "shadow captures screen instances to analyze context for meeting and coding features.",
+        "SMPrivilegedExecutables": {
+          "com.shadow.overlay.privileged": "identifier \"com.shadow.overlay.privileged\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = \"TEAMID\""
+        }
+      },
+      "extraFiles": [
+        {
+          "from": "helper/com.shadow.overlay.privileged",
+          "to": "Library/LaunchServices/com.shadow.overlay.privileged"
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "helper/installer",
+          "to": "helper/installer"
+        }
+      ]
     },
     "win": {
       "target": [
