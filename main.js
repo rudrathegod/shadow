@@ -8,7 +8,8 @@ const { MODES } = require('./src/prompts');
 const { rms16 } = require('./src/wav');
 const { extractCode, stripFences, runSandboxed } = require('./src/verify');
 
-let win = null; 
+let win = null;
+let userRequestedQuit = false; // true only when quit comes from our own UI/shortcut
 
 // -------- capture / transcript state -------- 
 const state = { capturing: false, busy: false, transcribing: { you: false, them: false } }; 
@@ -103,6 +104,9 @@ function createWindow() {
   if (typeof win.setHiddenInMissionControl === 'function') {
     win.setHiddenInMissionControl(true); 
   }
+  if (typeof win.setHasShadow === 'function') {
+    win.setHasShadow(false);
+  }
 
   // Windows drops the capture-exclusion affinity when the window is shown again
   // after a hide, and showing is what every path here ends with (first load,
@@ -111,13 +115,54 @@ function createWindow() {
   win.on('show', () => {
     if (!win || win.isDestroyed()) return;
     win.setContentProtection(!process.env.SHADOW_NO_PROTECT);
-    win.setAlwaysOnTop(true, 'screen-saver', 1);
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setAlwaysOnTop(true, 'screen-saver', 1);
+    if (typeof win.setHasShadow === 'function') win.setHasShadow(false);
   });
 
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html')); 
-  win.webContents.on('did-finish-load', () => win.showInactive()); 
-  win.webContents.on('render-process-gone', (_e, d) => console.log('[shadow] renderer gone', JSON.stringify(d))); 
+  // Lockdown Browser aggressively closes/hides other windows. Block external
+  // close attempts so only our own quit path (shortcut, button, menu) exits.
+  win.on('close', (e) => {
+    if (!userRequestedQuit) { e.preventDefault(); win.hide(); }
+  });
+
+  // If something manages to hide us (hide-all-apps, Lockdown Browser's
+  // NSWorkspace hide), re-show after a short delay so we don't fight a
+  // synchronous hide loop.
+  win.on('hide', () => {
+    if (userRequestedQuit) return;
+    setTimeout(() => {
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        // Re-assert workspace visibility before showing — LDB exam mode creates
+        // a new macOS Space and the window won't appear there without this.
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        win.showInactive();
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        if (typeof win.moveTop === 'function') win.moveTop();
+      }
+    }, 200);
+  });
+
+  win.on('minimize', () => {
+    if (userRequestedQuit) return;
+    setTimeout(() => {
+      if (win && !win.isDestroyed()) {
+        win.restore();
+        win.showInactive();
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        if (typeof win.moveTop === 'function') win.moveTop();
+      }
+    }, 200);
+  });
+
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.on('did-finish-load', () => win.showInactive());
+  win.webContents.on('render-process-gone', (_e, d) => {
+    console.log('[shadow] renderer gone', JSON.stringify(d));
+    // Renderer crash/kill — recreate the window so the overlay comes back.
+    if (!userRequestedQuit) setTimeout(() => createWindow(), 500);
+  });
 } 
 
 // -------- STT flushing -------- 
@@ -612,6 +657,7 @@ Start-Process -FilePath (Join-Path $current 'shadow.exe')
       { detached: true, stdio: 'ignore', cwd: tmp }).unref();
   }
 
+  userRequestedQuit = true;
   app.quit();
   return { ok: true };
 });
@@ -651,7 +697,7 @@ ipcMain.handle('window:setPosition', (_e, preset) => {
 }); 
 // Button can only hide — once hidden there's nothing to click, so coming back
 // is the global shortcut's job.
-ipcMain.on('app:quit', () => app.quit());
+ipcMain.on('app:quit', () => { userRequestedQuit = true; app.quit(); });
 ipcMain.handle('capture:toggle', () => setCapturing(!state.capturing)); 
 ipcMain.handle('capture:state', () => ({ active: state.capturing })); 
 ipcMain.on('ask', (_e, payload) => runFeature(payload.mode, payload.text)); 
@@ -691,7 +737,7 @@ const SHORTCUT_ACTIONS = {
   scrollDown: { label: 'Scroll answer down', run: () => send('overlay:scroll', { direction: 'down' }) },
   scrollUp: { label: 'Scroll answer up', run: () => send('overlay:scroll', { direction: 'up' }) },
   focusInput: { label: 'Focus the input box', run: () => { if (win) { win.show(); win.focus(); } send('overlay:focus-input', {}); } },
-  quit: { label: 'Quit shadow', run: () => app.quit() }
+  quit: { label: 'Quit shadow', run: () => { userRequestedQuit = true; app.quit(); } }
 };
 
 // Returns the bindings that couldn't be claimed — an accelerator already taken
@@ -711,16 +757,66 @@ function registerShortcuts() {
   return failed;
 }
 
-// -------- lifecycle -------- 
+// -------- lifecycle --------
 // Execute platform-specific UI management cleanly before internal ready hooks trigger
-if (process.platform === 'darwin' && app.dock) { 
-  app.dock.hide(); 
-} 
+if (process.platform === 'darwin' && app.dock) {
+  app.dock.hide();
+}
 
-app.whenReady().then(() => { 
-  const allowMedia = (permission) => permission === 'media' || permission === 'microphone' || permission === 'audioCapture' || permission === 'display-capture'; 
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(allowMedia(permission))); 
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowMedia(permission)); 
+// -------- watchdog: survive Lockdown Browser's window/process killing --------
+let watchdogTimer = null;
+function startWatchdog() {
+  if (watchdogTimer) return;
+  watchdogTimer = setInterval(() => {
+    if (userRequestedQuit) return;
+    // Window destroyed (Lockdown Browser killed it despite close guard) — recreate
+    if (!win || win.isDestroyed()) {
+      console.log('[shadow] watchdog: window gone, recreating');
+      createWindow();
+      return;
+    }
+    // If entire app was hidden by macOS hideOtherApplications
+    if (typeof app.show === 'function' && process.platform === 'darwin') {
+      app.show();
+    }
+    // Window minimized — restore
+    if (win.isMinimized()) {
+      win.restore();
+    }
+    // Window hidden — re-show
+    if (!win.isVisible()) {
+      console.log('[shadow] watchdog: window hidden, re-showing');
+      win.showInactive();
+    }
+    // Continuously re-assert always-on-top and bring to top of layer
+    // (Lockdown Browser spawns a full-screen window on assignment start that places itself over existing topmost windows)
+    win.setAlwaysOnTop(true, 'screen-saver', 1);
+    if (typeof win.moveTop === 'function') {
+      win.moveTop();
+    }
+  }, 1000);
+}
+
+// When macOS hides other applications (NSWorkspace hideOtherApplications)
+if (process.platform === 'darwin') {
+  app.on('hide', () => {
+    if (userRequestedQuit) return;
+    setTimeout(() => {
+      if (typeof app.show === 'function') app.show();
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        win.showInactive();
+        win.setAlwaysOnTop(true, 'screen-saver', 1);
+        if (typeof win.moveTop === 'function') win.moveTop();
+      }
+    }, 200);
+  });
+}
+
+app.whenReady().then(() => {
+  const allowMedia = (permission) => permission === 'media' || permission === 'microphone' || permission === 'audioCapture' || permission === 'display-capture';
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(allowMedia(permission)));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowMedia(permission));
 
   // System-audio loopback for getDisplayMedia
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
@@ -732,12 +828,21 @@ app.whenReady().then(() => {
 
   createWindow();
   registerShortcuts();
+  startWatchdog();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => {
+  if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+  globalShortcut.unregisterAll();
+});
 
-app.on('window-all-closed', () => app.quit());
+// Don't quit when the window is closed — recreate it. Lockdown Browser closing
+// our window must not kill the process.
+app.on('window-all-closed', () => {
+  if (userRequestedQuit) app.quit();
+  // Otherwise do nothing — the watchdog or the close-guard will recreate/re-show
+});
