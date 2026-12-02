@@ -7,7 +7,6 @@ const { createLLM, isRateLimited } = require('./src/llm');
 const { MODES } = require('./src/prompts');
 const { rms16 } = require('./src/wav');
 const { extractCode, stripFences, runSandboxed } = require('./src/verify');
-const privileged = require('./src/privileged');
 
 let win = null;
 let userRequestedQuit = false; // true only when quit comes from our own UI/shortcut
@@ -720,12 +719,7 @@ ipcMain.on('mouse:ignore', (_e, v) => {
 ipcMain.on('open-pane', (_e, url) => { 
   shell.openExternal(url).catch(() => {}); 
 }); 
-ipcMain.on('log', (_e, msg) => console.log('[renderer]', msg));
-
-// -------- privileged helper --------
-ipcMain.handle('privileged:install', () => privileged.install());
-ipcMain.handle('privileged:killLockdown', () => privileged.killProcess('LockDown Browser'));
-ipcMain.handle('privileged:ping', () => privileged.ping()); 
+ipcMain.on('log', (_e, msg) => console.log('[renderer]', msg)); 
 
 // -------- panic: collapse the panel down to the toolbar, and bring it back --------
 // The renderer owns the collapsed state (it's a CSS class), so main just pokes it

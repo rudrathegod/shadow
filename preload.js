@@ -22,9 +22,6 @@ contextBridge.exposeInMainWorld('shadow', {
   setIgnoreMouse: (v) => ipcRenderer.send('mouse:ignore', v),
   openPane: (url) => ipcRenderer.send('open-pane', url),
   log: (msg) => ipcRenderer.send('log', msg),
-  privilegedInstall: () => ipcRenderer.invoke('privileged:install'),
-  privilegedKillLockdown: () => ipcRenderer.invoke('privileged:killLockdown'),
-  privilegedPing: () => ipcRenderer.invoke('privileged:ping'),
   on: (channel, cb) => {
     const allowed = ['capture:state', 'llm:start', 'llm:token', 'llm:done', 'llm:error', 'status', 'stt:state', 'transcript', 'overlay:scroll', 'overlay:focus-input', 'overlay:panic', 'shortcuts:changed', 'update:progress'];
     if (!allowed.includes(channel)) return;
