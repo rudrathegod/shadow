@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Installs a launchd agent that relaunches Shadow if it's force-killed (e.g. by
-# Respondus LockDown Browser via the AAC framework). Normal user-initiated quits
-# (exit code 0) are not restarted.
+# Installs a launchd agent that relaunches Shadow after it's force-killed
+# (e.g. by Respondus LockDown Browser via the AAC framework).
 set -euo pipefail
 
 LABEL="com.shadow.overlay.watchdog"
@@ -37,12 +36,8 @@ cat > "$PLIST" <<PLIST
   <string>$LABEL</string>
   <key>Program</key>
   <string>$EXE</string>
-  <!-- Only restart on abnormal exit (SIGKILL, crash). Exit code 0 = user quit = no restart. -->
   <key>KeepAlive</key>
-  <dict>
-    <key>Crashed</key>
-    <true/>
-  </dict>
+  <true/>
   <key>RunAtLoad</key>
   <false/>
   <key>ThrottleInterval</key>
@@ -52,9 +47,10 @@ cat > "$PLIST" <<PLIST
 PLIST
 
 # --- load ---
-# Unload first if already registered, so changes take effect.
-launchctl unload "$PLIST" 2>/dev/null || true
-launchctl load "$PLIST"
+# bootstrap is the modern API; unload/load is deprecated on macOS 13+.
+# Bootout first (ignore error if not loaded), then bootstrap.
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
 echo "Watchdog installed. Shadow will relaunch automatically if force-killed."
 echo "To remove: scripts/uninstall-watchdog.sh"

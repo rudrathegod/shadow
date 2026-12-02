@@ -576,8 +576,7 @@ async function testKeybinds() {
     const plist = fs.readFileSync(plistPath, 'utf8');
     assert.ok(plist.includes(LABEL), 'plist contains label');
     assert.ok(plist.includes(fakeExe), 'plist contains executable path');
-    assert.ok(plist.includes('<key>Crashed</key>'), 'plist uses Crashed keep-alive (not unconditional)');
-    assert.ok(!plist.includes('<key>KeepAlive</key>\n  <true/>'), 'plist does not use unconditional KeepAlive');
+    assert.ok(/<key>KeepAlive<\/key>\s*<true\/>/.test(plist), 'plist uses unconditional KeepAlive');
     assert.ok(plist.includes('<key>RunAtLoad</key>'), 'plist has RunAtLoad');
     assert.ok(plist.includes('<false/>'), 'RunAtLoad is false');
 

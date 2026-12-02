@@ -9,6 +9,6 @@ if [[ ! -f "$PLIST" ]]; then
   exit 0
 fi
 
-launchctl unload "$PLIST" 2>/dev/null || true
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 rm "$PLIST"
 echo "Watchdog removed."
