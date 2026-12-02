@@ -840,6 +840,12 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll();
 });
 
+// Block external terminate() calls (e.g. LDB calling NSRunningApplication.terminate()
+// on open). Window-level close guard handles window kills; this handles process-level.
+app.on('before-quit', (e) => {
+  if (!userRequestedQuit) e.preventDefault();
+});
+
 // Don't quit when the window is closed — recreate it. Lockdown Browser closing
 // our window must not kill the process.
 app.on('window-all-closed', () => {

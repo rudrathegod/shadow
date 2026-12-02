@@ -521,5 +521,88 @@ async function testKeybinds() {
   const loop = await runSandboxed('javascript', 'while (true) {}', 1000);
   assert.ok(!loop.ok && /timed out/.test(loop.error), 'infinite loop is killed');
 
+  // --- watchdog scripts -------------------------------------------------------
+  {
+    const { execFileSync, spawnSync } = require('node:child_process');
+    const os = require('node:os');
+    const fs = require('node:fs');
+    const path = require('node:path');
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shadow-watchdog-test-'));
+    const LABEL = 'com.shadow.overlay.watchdog';
+    const plistPath = path.join(tmp, 'Library/LaunchAgents', `${LABEL}.plist`);
+
+    const install = path.resolve(__dirname, 'scripts/install-watchdog.sh');
+    const uninstall = path.resolve(__dirname, 'scripts/uninstall-watchdog.sh');
+
+    // No app found → exits non-zero with helpful message
+    const noApp = spawnSync('bash', [install], {
+      env: { ...process.env, HOME: tmp, SHADOW_APP: path.join(tmp, 'nonexistent.app') },
+      encoding: 'utf8'
+    });
+    assert.ok(noApp.status !== 0, 'install fails when shadow.app is absent');
+    assert.ok(/not found|not runnable/i.test(noApp.stdout + noApp.stderr),
+      'install prints a useful error');
+
+    // Build a minimal fake shadow.app so the script can find the executable
+    const fakeExe = path.join(tmp, 'shadow.app/Contents/MacOS/shadow');
+    fs.mkdirSync(path.dirname(fakeExe), { recursive: true });
+    fs.writeFileSync(fakeExe, '#!/bin/sh\necho shadow\n');
+    fs.chmodSync(fakeExe, 0o755);
+
+    // Dry-run: generate the plist without actually loading it via launchctl
+    // We stub launchctl by prepending a fake one earlier in PATH.
+    const fakeBin = path.join(tmp, 'bin');
+    fs.mkdirSync(fakeBin);
+    const fakeLaunchctl = path.join(fakeBin, 'launchctl');
+    fs.writeFileSync(fakeLaunchctl, '#!/bin/sh\nexit 0\n');
+    fs.chmodSync(fakeLaunchctl, 0o755);
+
+    const ok = spawnSync('bash', [install], {
+      env: {
+        ...process.env,
+        HOME: tmp,
+        SHADOW_APP: path.join(tmp, 'shadow.app'),
+        PATH: `${fakeBin}:${process.env.PATH}`
+      },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(ok.status, 0, `install failed: ${ok.stdout}${ok.stderr}`);
+
+    // Plist was written
+    assert.ok(fs.existsSync(plistPath), 'install writes the plist');
+
+    // Plist is valid XML and contains the right keys
+    const plist = fs.readFileSync(plistPath, 'utf8');
+    assert.ok(plist.includes(LABEL), 'plist contains label');
+    assert.ok(plist.includes(fakeExe), 'plist contains executable path');
+    assert.ok(plist.includes('<key>Crashed</key>'), 'plist uses Crashed keep-alive (not unconditional)');
+    assert.ok(!plist.includes('<key>KeepAlive</key>\n  <true/>'), 'plist does not use unconditional KeepAlive');
+    assert.ok(plist.includes('<key>RunAtLoad</key>'), 'plist has RunAtLoad');
+    assert.ok(plist.includes('<false/>'), 'RunAtLoad is false');
+
+    // Validate plist is well-formed XML
+    const plutil = spawnSync('/usr/bin/plutil', ['-lint', plistPath], { encoding: 'utf8' });
+    assert.strictEqual(plutil.status, 0, `plist is not valid: ${plutil.stdout}${plutil.stderr}`);
+
+    // uninstall removes the plist
+    const rm = spawnSync('bash', [uninstall], {
+      env: { ...process.env, HOME: tmp, PATH: `${fakeBin}:${process.env.PATH}` },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(rm.status, 0, `uninstall failed: ${rm.stdout}${rm.stderr}`);
+    assert.ok(!fs.existsSync(plistPath), 'uninstall removes the plist');
+
+    // uninstall is idempotent
+    const rm2 = spawnSync('bash', [uninstall], {
+      env: { ...process.env, HOME: tmp, PATH: `${fakeBin}:${process.env.PATH}` },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(rm2.status, 0, 'uninstall is idempotent when plist is absent');
+    assert.ok(/not installed/i.test(rm2.stdout), 'uninstall reports not installed');
+
+    fs.rmSync(tmp, { recursive: true });
+  }
+
   console.log('all tests passed');
 })();
